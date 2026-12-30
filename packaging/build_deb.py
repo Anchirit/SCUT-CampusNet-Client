@@ -65,6 +65,9 @@ def main():
              'usr/share/applications/io.github.Anchirit.MyDrClient.desktop')
         copy('mydrclient.svg', 'usr/share/icons/hicolor/scalable/apps/mydrclient.svg')
         copy('README.md', 'usr/share/doc/mydrclient/README.md')
+        copy('docs/ubuntu.md', 'usr/share/doc/mydrclient/docs/ubuntu.md')
+        copy('windows/README.md', 'usr/share/doc/mydrclient/windows/README.md')
+        copy('windows/COPYING', 'usr/share/doc/mydrclient/windows/COPYING')
         copy('PLAN.md', 'usr/share/doc/mydrclient/PLAN.md')
         copy('docs/verification.md', 'usr/share/doc/mydrclient/docs/verification.md')
         for name in ('preview.png', 'tray-icon.png', 'tray-menu.png'):

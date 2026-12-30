@@ -4,6 +4,13 @@ test-results/
 dist/
 build/
 *.deb
+.venv/
+*.spec
+*.exe
+*.pfx
+*.p12
+*.dmp
+*.bak
 settings.json
 *.log
 

@@ -213,7 +213,8 @@ def isolated(package, temporary):
 
 
 def main():
-    package = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / 'dist/mydrclient_1.0.0_amd64.deb'
+    version = (ROOT / 'VERSION').read_text().strip()
+    package = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / f'dist/mydrclient_{version}_amd64.deb'
     if len(sys.argv) > 2 and sys.argv[2] == '--isolated':
         isolated(package, Path(sys.argv[3]))
         return
