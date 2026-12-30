@@ -12,12 +12,12 @@
 
 ### 推荐：安装 Release 软件包
 
-从 [最新 Release](https://github.com/Anchirit/SCUT-CampusNet-Client/releases/latest) 下载 **`mydrclient_1.1.0_amd64.deb`**，适用于 Ubuntu 22.04 amd64 / x86_64 图形桌面。其他 Ubuntu 版本尚未验证，ARM 不支持。
+从 [最新 Release](https://github.com/Anchirit/SCUT-CampusNet-Client/releases/latest) 下载 **`mydrclient_1.2.0_amd64.deb`**，适用于 Ubuntu 22.04 / 24.04 amd64 / x86_64 图形桌面。ARM 不支持。
 
 先从托盘菜单“退出程序”结束已有客户端，然后双击 `.deb`，用系统软件安装器完成安装。若桌面未关联安装器，在下载目录执行：
 
 ```bash
-sudo apt install ./mydrclient_1.1.0_amd64.deb
+sudo apt install ./mydrclient_1.2.0_amd64.deb
 ```
 
 安装时输入一次本机管理员密码；APT 会按需安装缺少的系统依赖，可能需要可用的网络和软件源。无需再执行 `privillege.sh`。安装后打开应用菜单，搜索 **MyDrClient 校园网**，点击图标启动；也可以右键图标，选择桌面提供的“添加到收藏夹”固定到 Dock。重启后仍可直接从图标打开。
@@ -84,7 +84,8 @@ sh privillege.sh
 
 - 仅显示物理网卡，优先推荐已接网线且具有 IPv4 的有线接口。
 - 显示链路、IPv4、MAC，缺少网卡、网线或 IPv4 时明确提示。
-- 支持登录、断开、取消、认证超时、服务器拒绝和后台退出处理。
+- 支持登录、断开、取消、认证超时、服务器拒绝、后台退出处理和断线自动重连。
+- 默认开启“断线后自动重连”（可随时在主界面开关并持久化保存）：首次成功在线后，若遇到服务器下线、链路断开、IPv4 丢失/变化、后台意外退出或系统休眠恢复，客户端按指数退避（2s～60s）自动重连，并在链路与 IPv4 恢复后快速触发重试；主动断开、点击“停止重连”、关闭开关、退出程序或收到明确账号/密码拒绝时停止重试并清理内存凭据。
 - 记住账号及网卡；密码默认不落盘，可选保存在系统密钥环。
 - 密钥环锁定或不可用时说明原因，仍可手动输入密码连接，不阻塞认证界面。
 - 单实例运行；通信、进程等待和网卡读取不阻塞主界面。
@@ -95,7 +96,7 @@ sh privillege.sh
 - 诊断记录脱敏并限制大小；不记录登录请求、密码或完整账户响应。
 - 不自动更改 MAC、固定 IP、系统路由或内核启动参数。
 
-本版支持当前校园网使用的普通 Dr.COM/802.1X 认证，不提供 PPPoE 拨号或自动重连。关闭窗口留在托盘不会自动重新登录；如果认证中断，仍需用户恢复窗口并重新连接。原后台账号和密码的上限是 35 个 UTF-8 字节，超过时会提示而非静默截断。
+本版支持当前校园网使用的普通 Dr.COM/802.1X 认证及断线自动重连，不提供 PPPoE 拨号。自动重连仅在当前会话曾认证成功后生效，不会对首次登录失败（如输错密码）反复重试。原后台账号和密码的上限是 35 个 UTF-8 字节，超过时会提示而非静默截断。
 
 托盘需要桌面提供 StatusNotifierItem 宿主；测试所用的 Ubuntu GNOME 会话已有该支持。程序不会为此安装、启用或调整桌面扩展。原有“网络设置”按钮已移除。
 
@@ -121,7 +122,7 @@ sh privillege.sh
 
 图形界面以普通用户运行。旧后台仍需要 SetUID 权限，但提权程序及其执行的网卡脚本都位于 root 所有的固定目录；用户可写的项目目录不作为提权脚本运行目录。此版保留原后台的认证实现及其局限，不声称已重写或完整审计原厂后台。
 
-程序设置位于 `~/.config/mydrclient/settings.json`，只保存账号、网卡、记住密码和关闭留在托盘选项；诊断位于 `~/.local/state/mydrclient/client.log`。密码由系统密钥环管理。上述路径支持对应的 XDG 环境变量。
+程序设置位于 `~/.config/mydrclient/settings.json`，只保存账号、网卡、记住密码、关闭留在托盘和自动重连选项；诊断位于 `~/.local/state/mydrclient/client.log`。密码由系统密钥环管理。上述路径支持对应的 XDG 环境变量。
 
 ## 验证
 
@@ -163,7 +164,7 @@ sudo apt install gcc dpkg-dev desktop-file-utils
 /usr/bin/python3 packaging/build_deb.py
 ```
 
-输出为 `dist/mydrclient_1.1.0_amd64.deb` 和 `dist/SHA256SUMS`。构建采用运行文件白名单，校验原后台，并将包内文件所有者设为 root；不打入账号配置、诊断、测试结果或 Git 历史。固定 `SOURCE_DATE_EPOCH` 后可重复构建相同的包。
+输出为 `dist/mydrclient_1.2.0_amd64.deb` 和 `dist/SHA256SUMS`。构建采用运行文件白名单，校验原后台，并将包内文件所有者设为 root；不打入账号配置、诊断、测试结果或 Git 历史。固定 `SOURCE_DATE_EPOCH` 后可重复构建相同的包。
 
 完整安装验证：
 

@@ -151,7 +151,7 @@ class Tray:
 
     def _icon(self):
         kind = ('online' if self.state == 'online' else 'error' if self.state == 'error' else
-                'busy' if self.quitting or self.state in ('starting', 'authenticating', 'disconnecting') else 'idle')
+                'busy' if self.quitting or self.state in ('starting', 'authenticating', 'reconnecting', 'disconnecting') else 'idle')
         return ROOT / 'icons' / f'mydrclient-tray-{kind}.svg'
 
     def _pixels(self):
@@ -197,12 +197,13 @@ class Tray:
     def _items(self):
         def properties(label, enabled=True, **extra):
             return {'label': GLib.Variant('s', label), 'enabled': GLib.Variant('b', enabled), **extra}
-        cancellable = self.state in ('starting', 'authenticating')
+        reconnecting = self.state == 'reconnecting'
+        cancellable = self.state in ('starting', 'authenticating', 'reconnecting')
         return {
             0: {'children-display': GLib.Variant('s', 'submenu')},
             1: properties('MyDrClient · ' + self.title, False),
             2: properties('显示窗口'),
-            3: properties('取消连接' if cancellable else '断开连接',
+            3: properties('停止重连' if reconnecting else '取消连接' if cancellable else '断开连接',
                           not self.quitting and (cancellable or self.state == 'online')),
             4: properties('关闭时留在托盘', not self.quitting,
                           **{'toggle-type': GLib.Variant('s', 'checkmark'),

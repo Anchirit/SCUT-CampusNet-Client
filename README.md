@@ -7,7 +7,7 @@ MyDrClient 是面向华南理工大学有线校园网的中文桌面客户端。
 | 系统 | 下载文件 | 认证与重连 |
 | --- | --- | --- |
 | Windows 10 / 11 x64 | `MyDrClient.exe` | 内置认证实现，使用 Npcap，登录后自动重连 |
-| Ubuntu 22.04 amd64 | `mydrclient_1.1.0_amd64.deb` | GTK 4 界面，随包提供 Dr.COM 后台，断线后手动重连 |
+| Ubuntu 22.04+ amd64 | `mydrclient_1.2.0_amd64.deb` | GTK 4 界面，随包提供 Dr.COM 后台，登录后支持自动重连 |
 
 ## Windows
 
@@ -24,10 +24,12 @@ MyDrClient 是面向华南理工大学有线校园网的中文桌面客户端。
 先退出已有客户端，在下载目录执行以下命令。安装需要管理员权限，日常运行使用普通用户。
 
 ```bash
-sudo apt install ./mydrclient_1.1.0_amd64.deb
+sudo apt install ./mydrclient_1.2.0_amd64.deb
 ```
 
 从应用菜单打开 **MyDrClient 校园网**。安装包包含需要 SetUID 权限的 32 位认证后台，系统内核需支持运行该后台。升级或卸载前请从托盘退出。
+
+勾选“断线后自动重连”（默认开启）后，登录成功期间遇到服务器下线、链路断开、IPv4 丢失/变化、后台意外退出或系统休眠恢复，客户端会自动重试，链路与 IPv4 恢复时快速重连。点击“停止重连”、主动断开、取消勾选或退出程序即可停止；明确的账号或密码错误会直接停止重试。
 
 [Ubuntu 使用说明、源码运行与构建步骤](docs/ubuntu.md) · [Ubuntu 验证记录](docs/verification.md)
 

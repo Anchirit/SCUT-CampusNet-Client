@@ -20,17 +20,19 @@ def load():
         if not isinstance(data, dict):
             return {}
         return {key: data[key] for key, kind in (('account', str), ('interface', str),
-                                                ('remember', bool), ('background', bool))
+                                                ('remember', bool), ('background', bool),
+                                                ('auto_reconnect', bool))
                 if isinstance(data.get(key), kind)}
     except (OSError, ValueError, TypeError):
         return {}
 
 
-def save(account='', interface='', remember=False, background=True):
+def save(account='', interface='', remember=False, background=True, auto_reconnect=True):
     CONFIG.mkdir(parents=True, exist_ok=True, mode=0o700)
     descriptor, name = tempfile.mkstemp(prefix='.settings-', dir=CONFIG)
     with os.fdopen(descriptor, 'w') as stream:
-        json.dump({'account': account, 'interface': interface, 'remember': remember, 'background': background},
+        json.dump({'account': account, 'interface': interface, 'remember': remember,
+                   'background': background, 'auto_reconnect': auto_reconnect},
                   stream, ensure_ascii=False)
         stream.write('\n')
     os.replace(name, CONFIG / 'settings.json')
