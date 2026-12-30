@@ -31,9 +31,10 @@ class Window(Gtk.ApplicationWindow):
         super().__init__(application=app, title='MyDrClient · 校园网')
         self.app, self.state = app, 'idle'
         self.closing = False
-        self.set_default_size(440, 740)
-        self.set_size_request(400, 600)
+        self.set_default_size(440, 780)
+        self.set_size_request(400, 620)
         self.items, self.pending_password = [], ''
+        self.keyring_dirty = False
         self.connected_at = 0
         self.message_lines = []
         self.settings = storage.load()
@@ -118,6 +119,10 @@ class Window(Gtk.ApplicationWindow):
         self.remember = Gtk.CheckButton(label='将密码保存在系统密钥环')
         self.remember.set_active(bool(self.settings.get('remember', False)))
         credentials.append(self.remember)
+        self.auto_reconnect = Gtk.CheckButton(label='断线后自动重连')
+        self.auto_reconnect.set_active(bool(self.settings.get('auto_reconnect', True)))
+        self.auto_reconnect.connect('toggled', self.auto_reconnect_toggled)
+        credentials.append(self.auto_reconnect)
         content.append(credentials)
 
         self.message = label('选择连接校园网的网卡，然后登录。', 'message')
@@ -169,7 +174,7 @@ class Window(Gtk.ApplicationWindow):
     def scan_complete(self, items, error):
         if self.closing:
             return False
-        self.refresh.set_sensitive(self.state not in ('starting', 'authenticating', 'disconnecting', 'online'))
+        self.refresh.set_sensitive(self.state not in ('starting', 'authenticating', 'reconnecting', 'disconnecting', 'online'))
         previous = self.selected().name if self.selected() else self.settings.get('interface', '')
         self.items = items
         self.selector.set_model(Gtk.StringList.new([item.name + ' · ' + item.kind for item in items]
@@ -214,8 +219,18 @@ class Window(Gtk.ApplicationWindow):
                 self.event('message', error)
         self.keyring.lookup(account, complete)
 
+    def auto_reconnect_toggled(self, button):
+        enabled = button.get_active()
+        self.settings['auto_reconnect'] = enabled
+        if hasattr(self, 'client'):
+            self.client.set_auto_reconnect(enabled)
+        try:
+            storage.save(**self.settings)
+        except OSError:
+            pass
+
     def action_clicked(self, button):
-        if self.state in ('starting', 'authenticating'):
+        if self.state in ('starting', 'authenticating', 'reconnecting'):
             self.client.cancel()
             return
         if self.state == 'online':
@@ -229,14 +244,16 @@ class Window(Gtk.ApplicationWindow):
             return
         account, password = self.account.get_text().strip(), self.password.get_text()
         self.pending_password = password
+        self.keyring_dirty = True
         self.settings = {'account': account, 'interface': item.name, 'remember': self.remember.get_active(),
-                         'background': self.app.background_action.get_state().unpack()}
+                         'background': self.app.background_action.get_state().unpack(),
+                         'auto_reconnect': self.auto_reconnect.get_active()}
         try:
             storage.save(**self.settings)
         except OSError:
             self.event('message', '无法保存账号设置，请检查用户目录权限。')
         self.event('state', 'starting')
-        self.client.login(item.name, account, password)
+        self.client.login(item.name, account, password, auto_reconnect=self.auto_reconnect.get_active())
 
     def event(self, kind, message):
         if self.closing:
@@ -254,36 +271,45 @@ class Window(Gtk.ApplicationWindow):
             return False
         self.state = message
         titles = {'idle': '待连接', 'starting': '检查连接', 'authenticating': '正在认证',
-                  'online': '已连接', 'disconnecting': '正在断开', 'error': '连接未完成'}
+                  'reconnecting': '等待重连', 'online': '已连接', 'disconnecting': '正在断开',
+                  'error': '连接未完成'}
         self.status.set_text(titles[message])
-        busy = message in ('starting', 'authenticating', 'disconnecting')
+        busy = message in ('starting', 'authenticating', 'reconnecting', 'disconnecting')
         self.spinner.set_spinning(busy)
-        self.action.set_label('取消连接' if message in ('starting', 'authenticating') else
+        self.action.set_label('停止重连' if message == 'reconnecting' else
+                              '取消连接' if message in ('starting', 'authenticating') else
                               '断开连接' if message == 'online' else
                               '正在断开…' if message == 'disconnecting' else '连接校园网')
         self.action.set_sensitive(message != 'disconnecting' and bool(self.items))
         for widget in (self.account, self.password, self.remember, self.selector, self.refresh):
             widget.set_sensitive(message in ('idle', 'error'))
+        self.auto_reconnect.set_sensitive(message != 'disconnecting')
         for name in ('connected', 'error', 'busy'):
             self.dot.remove_css_class(name)
         self.dot.add_css_class('connected' if message == 'online' else 'error' if message == 'error' else 'busy' if busy else 'status-dot')
         if message == 'online':
             self.connected_at = time.monotonic()
-            account = self.settings['account']
-            remember = self.settings['remember']
-            def stored(error):
-                if error:
-                    self.event('message', error)
-                elif remember:
-                    self.secret_accounts.add(account)
-            if self.settings['remember']:
-                self.keyring.store(account, self.pending_password, stored)
-            elif account in self.secret_accounts:
-                self.keyring.clear(account, stored)
-                self.secret_accounts.discard(account)
-            self.pending_password = ''
+            if self.keyring_dirty:
+                account = self.settings['account']
+                remember = self.settings['remember']
+                def stored(error):
+                    if error:
+                        self.event('message', error)
+                    elif remember:
+                        self.secret_accounts.add(account)
+                if remember and self.pending_password:
+                    self.keyring.store(account, self.pending_password, stored)
+                elif not remember and account in self.secret_accounts:
+                    self.keyring.clear(account, stored)
+                    self.secret_accounts.discard(account)
+                self.pending_password = ''
+                self.keyring_dirty = False
+        elif message == 'reconnecting':
+            self.connected_at = 0
+            self.elapsed.set_text('')
         elif message in ('idle', 'error'):
             self.pending_password = ''
+            self.keyring_dirty = False
             self.connected_at = 0
             self.elapsed.set_text('')
         self.app.sync_ui()
@@ -383,13 +409,14 @@ class Application(Gtk.Application):
         if self.window is None:
             return
         state, background = self.window.state, self.background_action.get_state().unpack()
-        cancellable = state in ('starting', 'authenticating')
+        reconnecting = state == 'reconnecting'
+        cancellable = state in ('starting', 'authenticating', 'reconnecting')
         self.lookup_action('disconnect').set_enabled(not self.shutting_down and (cancellable or state == 'online'))
         self.lookup_action('quit').set_enabled(not self.shutting_down)
         self.background_action.set_enabled(not self.shutting_down)
         self.menu.remove_all()
         self.menu.append('显示窗口', 'app.show')
-        self.menu.append('取消连接' if cancellable else '断开连接', 'app.disconnect')
+        self.menu.append('停止重连' if reconnecting else '取消连接' if cancellable else '断开连接', 'app.disconnect')
         section = Gio.Menu()
         section.append('关闭时留在托盘', 'app.background')
         self.menu.append_section(None, section)
@@ -413,7 +440,7 @@ class Application(Gtk.Application):
 
     def disconnect(self):
         if self.window and not self.shutting_down:
-            if self.window.state in ('starting', 'authenticating'):
+            if self.window.state in ('starting', 'authenticating', 'reconnecting'):
                 self.window.client.cancel()
             elif self.window.state == 'online':
                 self.window.client.disconnect()
